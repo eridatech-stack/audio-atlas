@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1A2B3C" />
+  <title>__TOUR_TITLE__</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Lora:wght@400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <style>
+    :root {
+      --cream: #F5EFE3;
+      --cream-dark: #EBE3D0;
+      --paper: #FBF7EE;
+      --ink: #1A2B3C;
+      --ink-soft: #3A4B5C;
+      --ink-faint: #6B7C8C;
+      --terracotta: #C2552D;
+      --terracotta-pale: #F4DDCF;
+      --moss: #5C6B3A;
+      --line: #C9BFA8;
+      --line-soft: #DDD4BD;
+      --font-display: 'Cormorant Garamond', Georgia, serif;
+      --font-body: 'Lora', Georgia, serif;
+      --font-mono: 'IBM Plex Mono', 'Courier New', monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; }
+    body {
+      background: var(--cream);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .app { min-height: 100vh; padding-bottom: 100px; }
+
+    /* Header */
+    .top {
+      background: var(--ink);
+      color: var(--cream);
+      padding: 16px 20px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .top-title {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 500;
+      margin: 0;
+      line-height: 1.1;
+    }
+    .top-sub {
+      font-family: var(--font-display);
+      font-style: italic;
+      font-size: 14px;
+      opacity: 0.7;
+      margin: 2px 0 0;
+    }
+    .tabs {
+      display: flex;
+      gap: 0;
+      margin-top: 14px;
+      border-bottom: 1px solid rgba(245, 239, 227, 0.2);
+      margin-bottom: -14px;
+    }
+    .tab-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--cream);
+      opacity: 0.5;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+    }
+    .tab-btn.active { opacity: 1; border-bottom-color: var(--terracotta); }
+
+    /* List view */
+    .list { padding: 0; }
+    .stop {
+      background: var(--paper);
+      border-bottom: 1px solid var(--line);
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .stop:hover { background: var(--cream-dark); }
+    .stop-inner {
+      display: flex;
+      gap: 16px;
+      padding: 16px 20px;
+      align-items: center;
+    }
+    .stop-photo {
+      width: 84px;
+      height: 84px;
+      flex-shrink: 0;
+      background: var(--cream-dark) center/cover no-repeat;
+      border: 1px solid var(--line);
+      position: relative;
+    }
+    .stop-num-badge {
+      position: absolute;
+      top: -6px;
+      left: -6px;
+      background: var(--ink);
+      color: var(--cream);
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+    }
+    .stop-photo-count {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      background: rgba(26,43,60,0.8);
+      color: var(--cream);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 2px 6px;
+      letter-spacing: 0.05em;
+    }
+    .stop-meta { flex: 1; min-width: 0; }
+    .stop-title {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 500;
+      margin: 0;
+      line-height: 1.1;
+    }
+    .stop-loc {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.05em;
+      color: var(--ink-soft);
+      margin: 4px 0 0;
+    }
+    .stop-loc.transit { color: var(--terracotta); }
+    .stop-play {
+      flex-shrink: 0;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--terracotta);
+      color: var(--cream);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+    .stop-play:hover { background: var(--ink); }
+    .stop-play.playing { background: var(--moss); }
+
+    /* Map view */
+    .map-wrap {
+      height: calc(100vh - 220px);
+      min-height: 400px;
+    }
+    #leaflet-map { width: 100%; height: 100%; }
+    .leaflet-container { background: var(--cream-dark); font-family: var(--font-body); }
+    .pin {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--terracotta);
+      color: var(--cream);
+      border: 3px solid var(--cream);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 13px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    .pin:hover, .pin.active { transform: scale(1.15); background: var(--ink); }
+
+    /* Stop detail screen */
+    .detail {
+      position: fixed;
+      inset: 0;
+      background: var(--cream);
+      z-index: 100;
+      overflow-y: auto;
+      padding-bottom: 100px;
+    }
+    .detail-photo {
+      width: 100%;
+      height: 280px;
+      background: var(--cream-dark) center/cover no-repeat;
+      position: relative;
+    }
+    /* Multi-photo gallery — horizontal swipe on the detail screen */
+    .gallery {
+      width: 100%;
+      height: 280px;
+      position: relative;
+      background: var(--cream-dark);
+      overflow: hidden;
+    }
+    .gallery-track {
+      display: flex;
+      height: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .gallery-track::-webkit-scrollbar { display: none; }
+    .gallery-slide {
+      flex: 0 0 100%;
+      width: 100%;
+      height: 100%;
+      scroll-snap-align: start;
+      background: center/cover no-repeat;
+      position: relative;
+    }
+    .gallery-dots {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 6px;
+      padding: 4px 10px;
+      background: rgba(26,43,60,0.5);
+      border-radius: 999px;
+      z-index: 2;
+    }
+    .gallery-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(245,239,227,0.5);
+      transition: background 0.2s;
+      cursor: pointer;
+      border: none;
+      padding: 0;
+    }
+    .gallery-dot.active { background: var(--cream); }
+    .gallery-count {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: rgba(26,43,60,0.6);
+      color: var(--cream);
+      padding: 4px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      z-index: 2;
+    }
+    .detail-back {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      background: var(--ink);
+      color: var(--cream);
+      border: none;
+      border-radius: 50%;
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+    .detail-content { padding: 24px 20px; }
+    .detail-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.2em;
+      color: var(--terracotta);
+      margin-bottom: 8px;
+    }
+    .detail-title {
+      font-family: var(--font-display);
+      font-size: 36px;
+      font-weight: 500;
+      margin: 0 0 4px;
+      line-height: 1.05;
+    }
+    .detail-loc {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin: 0 0 20px;
+    }
+    .detail-attribution {
+      font-size: 11px;
+      color: var(--ink-faint);
+      font-style: italic;
+      padding: 6px 12px;
+      background: rgba(0,0,0,0.4);
+      color: var(--cream);
+      position: absolute;
+      bottom: 0;
+      right: 0;
+    }
+    .detail-attribution a { color: var(--cream); }
+    .detail-narration {
+      font-family: var(--font-display);
+      font-size: 18px;
+      line-height: 1.6;
+      color: var(--ink);
+      white-space: pre-wrap;
+      margin-top: 24px;
+    }
+    .detail-toggle {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--ink-soft);
+      padding: 8px 14px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      margin-top: 20px;
+    }
+    .detail-toggle:hover { border-color: var(--terracotta); color: var(--terracotta); }
+
+    /* Now-playing bar */
+    .now-playing {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--ink);
+      color: var(--cream);
+      z-index: 200;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 -4px 16px rgba(0,0,0,0.2);
+    }
+    .now-playing-photo {
+      width: 48px;
+      height: 48px;
+      background: var(--ink-soft) center/cover no-repeat;
+      flex-shrink: 0;
+    }
+    .now-playing-info { flex: 1; min-width: 0; overflow: hidden; }
+    .now-playing-title {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 500;
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .now-playing-progress {
+      height: 3px;
+      background: rgba(245, 239, 227, 0.2);
+      margin-top: 6px;
+      cursor: pointer;
+      position: relative;
+    }
+    .now-playing-progress-fill {
+      height: 100%;
+      background: var(--terracotta);
+      width: 0%;
+      transition: width 0.1s linear;
+    }
+    .now-playing-time {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      opacity: 0.7;
+      margin-top: 4px;
+    }
+    .now-playing-btn {
+      flex-shrink: 0;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--terracotta);
+      color: var(--cream);
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Type badges & footer */
+    .type-badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.15em;
+      padding: 2px 6px;
+      background: var(--cream-dark);
+      color: var(--ink-soft);
+      text-transform: uppercase;
+      margin-right: 6px;
+    }
+    .type-badge.welcome, .type-badge.closing { background: rgba(92, 107, 58, 0.15); color: var(--moss); }
+    .type-badge.transit { background: var(--cream-dark); color: var(--terracotta); }
+
+    .footer-credit {
+      padding: 24px 20px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      color: var(--ink-faint);
+      text-transform: uppercase;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spin { animation: spin 1s linear infinite; }
+  </style>
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="top">
+      <h1 class="top-title">__TOUR_TITLE__</h1>
+      <p class="top-sub">__TOUR_SUBTITLE__</p>
+      <div class="tabs">
+        <button id="tab-list" class="tab-btn active">List</button>
+        <button id="tab-map" class="tab-btn">Map</button>
+      </div>
+    </header>
+
+    <main id="view-list" class="list"></main>
+    <main id="view-map" class="map-wrap" style="display:none;">
+      <div id="leaflet-map"></div>
+    </main>
+
+    <div id="detail" class="detail" style="display:none;"></div>
+
+    <div id="now-playing" class="now-playing" style="display:none;"></div>
+
+    <div class="footer-credit">Audio guide · Made with The Audio Atlas</div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script>
+    // The build process injects the manifest here:
+    const TOUR_DATA = __TOUR_DATA_JSON__;
+
+    // ============== STATE ==============
+    let activeView = 'list';
+    let currentDetailIdx = null;  // index into TOUR_DATA.tracks
+    let currentlyPlayingIdx = null;
+    let audio = new Audio();
+    let showTranscript = false;
+
+    // ============== ELEMENTS ==============
+    const $listView = document.getElementById('view-list');
+    const $mapView = document.getElementById('view-map');
+    const $detail = document.getElementById('detail');
+    const $nowPlaying = document.getElementById('now-playing');
+    const $tabList = document.getElementById('tab-list');
+    const $tabMap = document.getElementById('tab-map');
+
+    // ============== HELPERS ==============
+    function fmtTime(s) {
+      if (!isFinite(s)) return '0:00';
+      const m = Math.floor(s/60), sec = Math.floor(s%60);
+      return m + ':' + (sec < 10 ? '0' : '') + sec;
+    }
+
+    function strip(text) {
+      return (text || '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+    }
+
+    function track(idx) { return TOUR_DATA.tracks[idx]; }
+
+    // ============== LIST VIEW ==============
+    function renderList() {
+      $listView.innerHTML = '';
+      TOUR_DATA.tracks.forEach((t, idx) => {
+        const stopEl = document.createElement('div');
+        stopEl.className = 'stop';
+
+        // Use first photo of `photos` array if present, otherwise fall back to `photoUrl`
+        const coverUrl = (Array.isArray(t.photos) && t.photos[0]?.url) || t.photoUrl || null;
+        const photoStyle = coverUrl ? `background-image: url('${coverUrl}');` : '';
+        const photoCount = Array.isArray(t.photos) ? t.photos.length : (t.photoUrl ? 1 : 0);
+        const isPlaying = currentlyPlayingIdx === idx;
+        const showNum = t.type === 'stop';
+
+        stopEl.innerHTML = `
+          <div class="stop-inner">
+            <div class="stop-photo" style="${photoStyle}">
+              ${showNum && t.stopNumber ? `<div class="stop-num-badge">${t.stopNumber}</div>` : ''}
+              ${photoCount > 1 ? `<div class="stop-photo-count">+${photoCount - 1}</div>` : ''}
+            </div>
+            <div class="stop-meta">
+              <h3 class="stop-title">${escapeHtml(t.title)}</h3>
+              <p class="stop-loc ${t.type === 'transit' ? 'transit' : ''}">
+                <span class="type-badge ${t.type}">${t.type}</span>
+                ${t.location ? escapeHtml(t.location) + ' · ' : ''}~${t.duration} min
+              </p>
+            </div>
+            <button class="stop-play ${isPlaying ? 'playing' : ''}" data-idx="${idx}" aria-label="Play ${escapeHtml(t.title)}">
+              ${isPlaying ? svgPause() : svgPlay()}
+            </button>
+          </div>
+        `;
+
+        // Open detail when row clicked (but not the play button)
+        stopEl.querySelector('.stop-inner').addEventListener('click', (e) => {
+          if (e.target.closest('.stop-play')) return;
+          openDetail(idx);
+        });
+        // Play button
+        stopEl.querySelector('.stop-play').addEventListener('click', (e) => {
+          e.stopPropagation();
+          togglePlay(idx);
+        });
+
+        $listView.appendChild(stopEl);
+      });
+    }
+
+    function svgPlay() {
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>';
+    }
+    function svgPause() {
+      return '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>';
+    }
+
+    function escapeHtml(s) {
+      return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    // ============== MAP VIEW ==============
+    let leafletMap = null;
+    let leafletMarkers = [];
+
+    function renderMap() {
+      const stops = TOUR_DATA.tracks.filter(t => t.type === 'stop' && t.lat != null && t.lng != null);
+      if (stops.length === 0) {
+        document.getElementById('leaflet-map').innerHTML =
+          '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--ink-soft);font-style:italic;padding:24px;text-align:center;">No coordinates set for any stop. Visit the list view, or open in the studio to add coordinates.</div>';
+        return;
+      }
+      if (leafletMap) {
+        leafletMap.remove();
+        leafletMap = null;
+      }
+      // Compute bounds
+      const lats = stops.map(s => s.lat);
+      const lngs = stops.map(s => s.lng);
+      const bounds = [[Math.min(...lats), Math.min(...lngs)], [Math.max(...lats), Math.max(...lngs)]];
+
+      leafletMap = L.map('leaflet-map').fitBounds(bounds, { padding: [40, 40] });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap',
+        maxZoom: 19,
+      }).addTo(leafletMap);
+
+      leafletMarkers = [];
+      stops.forEach((t, i) => {
+        const trackIdx = TOUR_DATA.tracks.indexOf(t);
+        const number = t.stopNumber || (i + 1);
+        const icon = L.divIcon({
+          className: 'pin-wrapper',
+          html: `<div class="pin">${number}</div>`,
+          iconSize: [32, 32],
+          iconAnchor: [16, 16],
+        });
+        const marker = L.marker([t.lat, t.lng], { icon }).addTo(leafletMap);
+        marker.bindPopup(`
+          <div style="font-family:var(--font-display);font-size:18px;font-weight:500;margin-bottom:4px;">${escapeHtml(t.title)}</div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:#666;margin-bottom:8px;">${t.location ? escapeHtml(t.location) + ' · ' : ''}~${t.duration} min</div>
+          <button onclick="openDetail(${trackIdx})" style="background:#C2552D;color:#F5EFE3;border:none;padding:6px 14px;font-family:var(--font-mono);font-size:11px;letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;">Open</button>
+        `);
+        leafletMarkers.push(marker);
+      });
+
+      // Connect stops with a line
+      const path = stops.map(s => [s.lat, s.lng]);
+      L.polyline(path, { color: '#C2552D', weight: 2, opacity: 0.5, dashArray: '6, 6' }).addTo(leafletMap);
+    }
+
+    // ============== DETAIL VIEW ==============
+    window.openDetail = function(idx) {
+      currentDetailIdx = idx;
+      showTranscript = false;
+      renderDetail();
+      $detail.style.display = 'block';
+      $detail.scrollTop = 0;
+    };
+
+    function closeDetail() {
+      $detail.style.display = 'none';
+      currentDetailIdx = null;
+    }
+
+    function renderDetail() {
+      if (currentDetailIdx == null) return;
+      const t = track(currentDetailIdx);
+
+      // Build the gallery: prefer `photos` array (new), fall back to single `photoUrl` (legacy)
+      const photos = Array.isArray(t.photos) && t.photos.length > 0
+        ? t.photos
+        : (t.photoUrl ? [{ url: t.photoUrl, attribution: t.photoAttribution, sourceUrl: t.photoSourceUrl }] : []);
+
+      let galleryHtml = '';
+      if (photos.length === 0) {
+        galleryHtml = `<div class="detail-photo">
+          <button class="detail-back" onclick="closeDetailFn()" aria-label="Back">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+        </div>`;
+      } else if (photos.length === 1) {
+        const p = photos[0];
+        const attribution = p.attribution
+          ? `<div class="detail-attribution">${escapeHtml(p.attribution)}${p.sourceUrl ? ` · <a href="${p.sourceUrl}" target="_blank" rel="noopener noreferrer">source</a>` : ''}</div>`
+          : '';
+        galleryHtml = `<div class="detail-photo" style="background-image: url('${p.url}');">
+          <button class="detail-back" onclick="closeDetailFn()" aria-label="Back">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          ${attribution}
+        </div>`;
+      } else {
+        const slides = photos.map(p => `<div class="gallery-slide" style="background-image: url('${p.url}');"></div>`).join('');
+        const dots = photos.map((_, i) => `<button class="gallery-dot ${i === 0 ? 'active' : ''}" data-i="${i}" aria-label="Photo ${i+1}"></button>`).join('');
+        const firstAttribution = photos[0].attribution
+          ? `<div class="detail-attribution" id="gallery-attribution">${escapeHtml(photos[0].attribution)}${photos[0].sourceUrl ? ` · <a href="${photos[0].sourceUrl}" target="_blank" rel="noopener noreferrer">source</a>` : ''}</div>`
+          : '<div class="detail-attribution" id="gallery-attribution" style="display:none;"></div>';
+        galleryHtml = `<div class="gallery">
+          <button class="detail-back" onclick="closeDetailFn()" aria-label="Back" style="z-index:3;">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <div class="gallery-count" id="gallery-count">1 / ${photos.length}</div>
+          <div class="gallery-track" id="gallery-track">${slides}</div>
+          <div class="gallery-dots" id="gallery-dots">${dots}</div>
+          ${firstAttribution}
+        </div>`;
+      }
+
+      $detail.innerHTML = `
+        ${galleryHtml}
+        <div class="detail-content">
+          <div class="detail-num">
+            <span class="type-badge ${t.type}">${t.type}</span>
+            ${t.stopNumber ? '· STOP ' + String(t.stopNumber).padStart(2, '0') : ''}
+          </div>
+          <h1 class="detail-title">${escapeHtml(t.title)}</h1>
+          <p class="detail-loc">${t.location ? escapeHtml(t.location) + ' · ' : ''}~${t.duration} min</p>
+
+          <button id="detail-play" class="now-playing-btn" style="width:auto;height:auto;border-radius:0;padding:14px 24px;font-family:var(--font-display);font-size:17px;letter-spacing:0.04em;display:inline-flex;gap:10px;">
+            ${currentlyPlayingIdx === currentDetailIdx ? svgPause() + ' Pause narration' : svgPlay() + ' Play narration'}
+          </button>
+
+          <button class="detail-toggle" onclick="toggleTranscript()">
+            ${showTranscript ? 'Hide transcript' : 'Read transcript'}
+          </button>
+
+          ${showTranscript ? `<div class="detail-narration">${escapeHtml(t.text)}</div>` : ''}
+        </div>
+      `;
+
+      document.getElementById('detail-play').addEventListener('click', () => togglePlay(currentDetailIdx));
+
+      // Wire up gallery interactions
+      if (photos.length > 1) {
+        const trackEl = document.getElementById('gallery-track');
+        const dots = Array.from(document.querySelectorAll('#gallery-dots .gallery-dot'));
+        const countEl = document.getElementById('gallery-count');
+        const attributionEl = document.getElementById('gallery-attribution');
+
+        const updateActive = () => {
+          const slideWidth = trackEl.clientWidth;
+          const i = Math.round(trackEl.scrollLeft / slideWidth);
+          dots.forEach((d, di) => d.classList.toggle('active', di === i));
+          if (countEl) countEl.textContent = (i + 1) + ' / ' + photos.length;
+          if (attributionEl) {
+            const p = photos[i];
+            if (p?.attribution) {
+              attributionEl.innerHTML = escapeHtml(p.attribution) + (p.sourceUrl ? ` · <a href="${p.sourceUrl}" target="_blank" rel="noopener noreferrer">source</a>` : '');
+              attributionEl.style.display = '';
+            } else {
+              attributionEl.style.display = 'none';
+            }
+          }
+        };
+
+        trackEl.addEventListener('scroll', updateActive);
+        dots.forEach((d, di) => {
+          d.addEventListener('click', () => {
+            trackEl.scrollTo({ left: di * trackEl.clientWidth, behavior: 'smooth' });
+          });
+        });
+      }
+    }
+
+    window.closeDetailFn = closeDetail;
+    window.toggleTranscript = function() { showTranscript = !showTranscript; renderDetail(); };
+
+    // ============== AUDIO ==============
+    function togglePlay(idx) {
+      const t = track(idx);
+      if (!t.audioUrl) {
+        alert('No audio for this track.');
+        return;
+      }
+      if (currentlyPlayingIdx === idx && !audio.paused) {
+        audio.pause();
+        return;
+      }
+      if (currentlyPlayingIdx !== idx) {
+        audio.src = t.audioUrl;
+        currentlyPlayingIdx = idx;
+      }
+      audio.play().catch(e => alert('Playback failed: ' + e.message));
+    }
+
+    audio.addEventListener('play', () => { renderList(); renderNowPlaying(); if (currentDetailIdx != null) renderDetail(); });
+    audio.addEventListener('pause', () => { renderList(); renderNowPlaying(); if (currentDetailIdx != null) renderDetail(); });
+    audio.addEventListener('ended', () => {
+      // Auto-advance to next track
+      const next = currentlyPlayingIdx + 1;
+      if (next < TOUR_DATA.tracks.length && TOUR_DATA.tracks[next].audioUrl) {
+        togglePlay(next);
+      } else {
+        currentlyPlayingIdx = null;
+        renderList();
+        renderNowPlaying();
+        if (currentDetailIdx != null) renderDetail();
+      }
+    });
+    audio.addEventListener('timeupdate', () => updateProgress());
+
+    // ============== NOW PLAYING ==============
+    function renderNowPlaying() {
+      if (currentlyPlayingIdx == null) {
+        $nowPlaying.style.display = 'none';
+        return;
+      }
+      const t = track(currentlyPlayingIdx);
+      const coverUrl = (Array.isArray(t.photos) && t.photos[0]?.url) || t.photoUrl || null;
+      const photoStyle = coverUrl ? `background-image: url('${coverUrl}');` : '';
+      $nowPlaying.style.display = 'flex';
+      $nowPlaying.innerHTML = `
+        <div class="now-playing-photo" style="${photoStyle}"></div>
+        <div class="now-playing-info">
+          <p class="now-playing-title">${escapeHtml(t.title)}</p>
+          <div class="now-playing-progress" id="np-progress">
+            <div class="now-playing-progress-fill" id="np-fill"></div>
+          </div>
+          <div class="now-playing-time" id="np-time">0:00 / 0:00</div>
+        </div>
+        <button class="now-playing-btn" id="np-btn" aria-label="Pause">
+          ${audio.paused ? svgPlay() : svgPause()}
+        </button>
+      `;
+      document.getElementById('np-btn').addEventListener('click', () => togglePlay(currentlyPlayingIdx));
+      document.getElementById('np-progress').addEventListener('click', (e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const ratio = (e.clientX - rect.left) / rect.width;
+        if (audio.duration) audio.currentTime = ratio * audio.duration;
+      });
+    }
+    function updateProgress() {
+      const fill = document.getElementById('np-fill');
+      const time = document.getElementById('np-time');
+      if (!fill || !time || !audio.duration) return;
+      fill.style.width = (audio.currentTime / audio.duration * 100) + '%';
+      time.textContent = fmtTime(audio.currentTime) + ' / ' + fmtTime(audio.duration);
+    }
+
+    // ============== TAB SWITCHING ==============
+    $tabList.addEventListener('click', () => switchView('list'));
+    $tabMap.addEventListener('click', () => switchView('map'));
+
+    function switchView(v) {
+      activeView = v;
+      $tabList.classList.toggle('active', v === 'list');
+      $tabMap.classList.toggle('active', v === 'map');
+      $listView.style.display = v === 'list' ? 'block' : 'none';
+      $mapView.style.display = v === 'map' ? 'block' : 'none';
+      if (v === 'map') {
+        // Defer to next frame so the container has its height
+        setTimeout(() => { renderMap(); if (leafletMap) leafletMap.invalidateSize(); }, 50);
+      }
+    }
+
+    // ============== INIT ==============
+    renderList();
+    renderNowPlaying();
+
+    // Service worker for offline (optional, only if hosted on https or localhost)
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      // Skip — not bundling a SW for now to keep the export simple.
+    }
+  </script>
+</body>
+</html>
